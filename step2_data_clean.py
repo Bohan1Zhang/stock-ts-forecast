@@ -1,7 +1,3 @@
-# step2_data_clean.py
-# Minimal data download & clean for Milestone 2
-# Uses: pandas, numpy, yfinance (no pandas-ta needed)
-
 import os
 from pathlib import Path
 import numpy as np
@@ -15,10 +11,7 @@ def ensure_dirs():
 
 
 def download_prices(tickers, start="2012-01-01", end=None):
-    """
-    Download OHLCV with auto-adjusted prices.
-    Add simple retries to avoid transient 'database is locked' errors.
-    """
+
     import time
     last_err = None
     for attempt in range(3):
@@ -41,11 +34,7 @@ def download_prices(tickers, start="2012-01-01", end=None):
 
 
 def flatten_ohlcv(df_multi, tickers):
-    """
-    Handle both possible MultiIndex orders from yfinance:
-    ('AAPL','Close') or ('Close','AAPL').
-    Output unified column names like AAPL_Close, AAPL_AdjClose, etc.
-    """
+    
     
     if isinstance(df_multi.columns, pd.MultiIndex):
         level0 = list(df_multi.columns.levels[0])
@@ -66,19 +55,12 @@ def flatten_ohlcv(df_multi, tickers):
 
 
 def align_calendar(df):
-    """
-    After download, just forward-fill occasional missing values
-    (e.g., when ^VIX has a missing point). We will drop NA later as needed.
-    """
+    
     return df.ffill()
 
 
 def add_basic_returns(df):
-    """
-    Compute daily log returns for AAPL and SPY.
-    Prefer *_AdjClose; if missing (auto_adjust=True case), fallback to *_Close.
-    Also prepare VIX level and its daily change if available.
-    """
+    
     def pick_price(prefix):
         if f"{prefix}_AdjClose" in df.columns:
             return f"{prefix}_AdjClose"
@@ -93,7 +75,7 @@ def add_basic_returns(df):
     df["AAPL_log_ret"] = np.log(df[aapl_price] / df[aapl_price].shift(1))
     df["SPY_log_ret"]  = np.log(df[spy_price]  / df[spy_price].shift(1))
 
-    # VIX as context (level + change) – fallback to Close if AdjClose missing
+    
     vix_price = None
     if "VIX_AdjClose" in df.columns:
         vix_price = "VIX_AdjClose"
@@ -111,23 +93,14 @@ def add_basic_returns(df):
 
 
 def make_targets(df):
-    """
-    Next-day targets to avoid look-ahead bias:
-    - next_log_ret: next day's AAPL log return (real-valued)
-    - next_ret_up:  classification label (1 if next_log_ret > 0 else 0)
-    """
+    
     df["next_log_ret"] = df["AAPL_log_ret"].shift(-1)
     df["next_ret_up"]  = (df["next_log_ret"] > 0).astype("Int64")
     return df
 
 
 def select_training_view(df):
-    """
-    Keep a minimal, leakage-free training table for baselines:
-    - Features (at day t): AAPL/ SPY log returns (t), VIX level(t), VIX change(t)
-    - Targets: next_log_ret(t+1), next_ret_up(t+1)
-    Drop rows with NA created by shifts.
-    """
+    
     cols = [
         # core features at time t
         "AAPL_log_ret", "SPY_log_ret", "VIX_level", "VIX_change",
